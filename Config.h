@@ -11,6 +11,7 @@
 namespace autoclick {
 
 struct ModConfig {
+  int version = 1;
   bool enabled = true;
   int cps = 10;
   bool holdMode = false;
@@ -35,6 +36,8 @@ template <> struct pl::config::Schema<autoclick::ModConfig> {
   static constexpr std::string_view description = {};
 
   static constexpr FieldSchema field(std::string_view name) {
+    if (name == "version")
+      return {.readOnly = true};
     if (name == "enabled")
       return {.title = "Enabled"};
     if (name == "cps")
