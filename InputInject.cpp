@@ -39,7 +39,7 @@ std::int64_t toNs(double ms) { return static_cast<std::int64_t>(ms * 1e6); }
 
 int unicodeFor(int keyCode) {
   if (keyCode >= 29 && keyCode <= 54) return 'a' + (keyCode - 29);  // AKEYCODE_A..Z
-  if (keyCode >= 7 && keyCode <= 16) return '0' + (keyCode - 7);    // AKEYCODE_0..9
+  if (keyCode >= 7 && keyCode <= 16) return '0' + (keyCode - 7);  // AKEYCODE_0..9
   if (keyCode == 62) return ' ';
   return 0;
 }
@@ -54,6 +54,9 @@ void Injector::plan(double now, bool active, bool want[4], std::uint8_t* ops, in
   const double period = 1000.0 / cps;
   const bool hold = mS.hold.load();
   const double holdMs = period * std::clamp(mS.holdPercent.load(), 5, 98) / 100.0;
+  const bool fast = mS.fastMine.load();
+  const double fmHold = std::clamp(mS.fmHoldMs.load(), 20, 2000);
+  const double fmGap = std::clamp(mS.fmGapMs.load(), 5, 1000);
   n = 0;
   auto emit = [&](int slot, bool press) { if (n < 60) ops[n++] = static_cast<std::uint8_t>((slot << 1) | (press ? 1 : 0)); };
 
@@ -66,6 +69,14 @@ void Injector::plan(double now, bool active, bool want[4], std::uint8_t* ops, in
       continue;
     }
     if (!s.started) { s.started = true; s.nextMs = now; }
+    if (fast) {
+      if (s.down) {
+        if (now >= s.releaseMs) { emit(i, false); s.down = false; s.nextMs = now + fmGap; }
+      } else if (now >= s.nextMs) {
+        emit(i, true); s.down = true; s.releaseMs = now + fmHold;
+      }
+      continue;
+    }
     if (hold) {
       if (s.down && now >= s.releaseMs) { emit(i, false); s.down = false; }
       if (!s.down && now >= s.nextMs) {
@@ -192,7 +203,8 @@ void Injector::onSwap(void* app, double nowMs) {
 
     // 2) schedule + inject
     if (active || anyDown) {
-      bool want[4] = {mS.left.load(), mS.right.load(), mS.middle.load(), mS.keyCode.load() > 0};
+      const bool fast = mS.fastMine.load();
+      bool want[4] = {fast || mS.left.load(), !fast && mS.right.load(), !fast && mS.middle.load(), !fast && mS.keyCode.load() > 0};
       std::uint8_t ops[64]; int nops = 0;
       plan(nowMs, active, want, ops, nops);
       for (int i = 0; i < nops; ++i) {
@@ -210,7 +222,7 @@ void Injector::onSwap(void* app, double nowMs) {
       if (nops > 0 && !mLoggedFirst) {
         mLoggedFirst = true;
         say("first injection: ops=" + std::to_string(nops) + " mouseSrc=" + std::to_string(mMouseSrc) +
-            " haveRealMouse=" + (mHaveMouse ? "1" : "0"));
+            " haveRealMouse=" + (mHaveMouse ? "1" : "0") + " fastMine=" + (fast ? "1" : "0"));
       }
     }
   } catch (...) {

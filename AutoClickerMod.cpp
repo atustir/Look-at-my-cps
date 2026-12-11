@@ -20,7 +20,7 @@
 namespace autoclick {
 namespace {
 
-constexpr const char* kModuleId = "auto_clicker.main";
+constexpr const char* kModuleId = "look_at_my_cps.main";
 constexpr const char* kBuildIdKnown = "e96ddd68541814923c35460f8b99f27a66c51232";  // 1.26.66.1 (layouts verified)
 
 // First 34 instructions of android_app_swap_input_buffers on the verified build. BL words are masked.
@@ -161,9 +161,9 @@ void AutoClickerMod::log(const std::string& raw) {
   std::error_code ec;
   std::filesystem::create_directories(getSelf().getDataDir(), ec);
   { std::ofstream f(getSelf().getDataDir() / "diagnostic.txt", std::ios::app); if (f) f << line << '\n'; }
-  static const char* const kPub[] = {"/storage/emulated/0/Download/AutoClicker_diagnostic.txt",
-                                     "/storage/emulated/0/AutoClicker_diagnostic.txt",
-                                     "/sdcard/Download/AutoClicker_diagnostic.txt"};
+  static const char* const kPub[] = {"/storage/emulated/0/Download/LookAtMyCPS_diagnostic.txt",
+                                     "/storage/emulated/0/LookAtMyCPS_diagnostic.txt",
+                                     "/sdcard/Download/LookAtMyCPS_diagnostic.txt"};
   for (const char* p : kPub) { std::ofstream pf(p, std::ios::app); if (pf) { pf << line << '\n'; break; } }
 }
 
@@ -177,6 +177,9 @@ void AutoClickerMod::applyConfig() {
   mSettings.right = c.right;
   mSettings.middle = c.middle;
   mSettings.keyCode = parseKey(c.spamKey);
+  mSettings.fastMine = c.fastMine;
+  mSettings.fmHoldMs = std::clamp(c.fastMineHoldMs, 50, 1000);
+  mSettings.fmGapMs = std::clamp(c.fastMineGapMs, 10, 300);
   mToggleMode = c.toggleMode;
   recomputeActive();
 }
@@ -197,7 +200,7 @@ void AutoClickerMod::setSource(int which, bool down) {
 }
 
 void AutoClickerMod::onKeyCallback(int keyCode, bool down) {
-  if (mBindSet.load()) return;                   // user bound their own key: ignore default Alt
+  if (mBindSet.load()) return;  // user bound their own key: ignore default Alt
   if (keyCode == 57 || keyCode == 58) setSource(0, down);  // AKEYCODE_ALT_LEFT / ALT_RIGHT
 }
 
@@ -223,6 +226,9 @@ void AutoClickerMod::onConfigChanged(const std::string& key, const std::string& 
     else if (key == "right") c.right = asBool(v);
     else if (key == "middle") c.middle = asBool(v);
     else if (key == "spamKey") c.spamKey = trim(v);
+    else if (key == "fastMine") { c.fastMine = asBool(v); mToggled = false; }
+    else if (key == "fastMineHoldMs") c.fastMineHoldMs = std::clamp(std::stoi(v), 50, 1000);
+    else if (key == "fastMineGapMs") c.fastMineGapMs = std::clamp(std::stoi(v), 10, 300);
     else if (key == "toggleMode") { c.toggleMode = asBool(v); mToggled = false; }
     else if (key == "triggerKey") { mBindSet = !trim(v).empty(); return; }
     else return;
@@ -284,10 +290,13 @@ bool AutoClickerMod::load() {
 bool AutoClickerMod::enable() {
   const auto& c = mCfgFile.value();
   const bool ok =
-      pl::modmenu::ModuleBuilder(kModuleId, "Auto Clicker")
+      pl::modmenu::ModuleBuilder(kModuleId, "Look At My CPS")
           .modId(getSelf().getId())
-          .description("Hold the trigger key (default Left Alt) to spam clicks or a keyboard key.")
+          .description("Hold the trigger key (default Left Alt) to auto click, or turn on Fast mine mode to mine blocks faster.")
           .defaultEnabled(c.enabled)
+          .config("fastMine", "Fast mine mode (turns auto clicker off)", pl::modmenu::ConfigType::Toggle, c.fastMine ? "true" : "false", "", "")
+          .config("fastMineHoldMs", "Fast mine: release after (ms)", pl::modmenu::ConfigType::SliderInt, std::to_string(c.fastMineHoldMs), "50", "1000")
+          .config("fastMineGapMs", "Fast mine: press again after (ms)", pl::modmenu::ConfigType::SliderInt, std::to_string(c.fastMineGapMs), "10", "300")
           .config("cps", "Clicks per second", pl::modmenu::ConfigType::SliderInt, std::to_string(c.cps), "1", "100")
           .config("holdMode", "Hold click mode (off = Click mode)", pl::modmenu::ConfigType::Toggle, c.holdMode ? "true" : "false", "", "")
           .config("holdPercent", "Hold time per click (%)", pl::modmenu::ConfigType::SliderInt, std::to_string(c.holdPercent), "10", "95")

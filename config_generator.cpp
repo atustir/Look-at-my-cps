@@ -1,4 +1,3 @@
-// Build-time helper (runs on the build machine): writes default config.json + config.schema.json.
 #include "Config.h"
 
 #include <filesystem>
@@ -6,21 +5,34 @@
 #include <iostream>
 
 namespace {
-bool writeJson(const std::filesystem::path& path, const nlohmann::json& value) {
+
+bool writeJson(const std::filesystem::path &path, const nlohmann::json &value) {
   std::error_code ec;
   std::filesystem::create_directories(path.parent_path(), ec);
-  if (ec) { std::cerr << "Failed to create " << path.parent_path() << ": " << ec.message() << '\n'; return false; }
+  if (ec) {
+    std::cerr << "Failed to create " << path.parent_path() << ": " << ec.message() << '\n';
+    return false;
+  }
   std::ofstream stream(path, std::ios::binary | std::ios::trunc);
-  if (!stream) { std::cerr << "Failed to open " << path << '\n'; return false; }
+  if (!stream) {
+    std::cerr << "Failed to open " << path << '\n';
+    return false;
+  }
   stream << value.dump(2) << '\n';
   return stream.good();
 }
+
 }  // namespace
 
-int main(int argc, char** argv) {
-  if (argc != 2) { std::cerr << "Usage: levi_config_generator <output-config-dir>\n"; return 2; }
+int main(int argc, char **argv) {
+  if (argc != 2) {
+    std::cerr << "Usage: levi_config_generator <output-config-dir>\n";
+    return 2;
+  }
   const std::filesystem::path outputDir = argv[1];
-  if (!writeJson(outputDir / "config.json", autoclick::makeDefaultConfigJson())) return 1;
-  if (!writeJson(outputDir / "config.schema.json", autoclick::makeConfigSchemaJson())) return 1;
+  if (!writeJson(outputDir / "config.json", autoclick::makeDefaultConfigJson()))
+    return 1;
+  if (!writeJson(outputDir / "config.schema.json", autoclick::makeConfigSchemaJson()))
+    return 1;
   return 0;
 }

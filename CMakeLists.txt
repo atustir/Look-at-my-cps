@@ -1,20 +1,20 @@
 cmake_minimum_required(VERSION 3.22)
 
-# Auto Clicker mod for LeviLauncher (Android). Flat layout; built by .github/workflows/build.yml.
-project(auto_clicker LANGUAGES CXX)
+# Look At My CPS mod for LeviLauncher (Android). Flat layout; built by .github/workflows/build.yml.
+project(look_at_my_cps LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-set(MOD_ID "auto_clicker" CACHE STRING "LeviLauncher mod package directory name")
-set(MOD_NAME "Auto Clicker" CACHE STRING "LeviLauncher mod display name")
+set(MOD_ID "look_at_my_cps" CACHE STRING "LeviLauncher mod package directory name")
+set(MOD_NAME "Look At My CPS" CACHE STRING "LeviLauncher mod display name")
 set(MOD_AUTHOR "YourName" CACHE STRING "LeviLauncher mod author")
-set(MOD_VERSION "1.0.0" CACHE STRING "LeviLauncher mod version")
-set(MOD_LIBRARY_NAME "AutoClicker" CACHE STRING "Native library name without lib prefix or .so suffix")
+set(MOD_VERSION "1.1.0" CACHE STRING "LeviLauncher mod version")
+set(MOD_LIBRARY_NAME "LookAtMyCPS" CACHE STRING "Native library name without lib prefix or .so suffix")
 set(MOD_MINECRAFT_VERSIONS "[\"1.26.*\"]" CACHE STRING "Raw JSON array for manifest minecraft_versions")
-set(MOD_ICON "" CACHE STRING "Optional package-relative icon path")
+set(MOD_ICON "icon.png" CACHE STRING "Optional package-relative icon path")
 
 set(MOD_SOURCES
   main.cpp
@@ -100,6 +100,17 @@ add_custom_command(TARGET ${MOD_LIBRARY_NAME} POST_BUILD
   COMMAND "${CMAKE_STRIP}" --strip-unneeded "$<TARGET_FILE:${MOD_LIBRARY_NAME}>"
   COMMENT "Stripping symbols" VERBATIM)
 
+set(LEVI_PACKAGE_ICON_COMMAND)
+if(NOT MOD_ICON STREQUAL "")
+  if(IS_ABSOLUTE "${MOD_ICON}" OR NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${MOD_ICON}")
+    message(WARNING "Icon ${MOD_ICON} not found next to CMakeLists.txt, building without an icon")
+    set(MOD_ICON "")
+  else()
+    list(APPEND LEVI_PACKAGE_ICON_COMMAND
+      COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_SOURCE_DIR}/${MOD_ICON}" "${CMAKE_CURRENT_BINARY_DIR}/package/${MOD_ID}/${MOD_ICON}")
+  endif()
+endif()
+
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/manifest.json.in" "${CMAKE_CURRENT_BINARY_DIR}/manifest.json" @ONLY)
 
 set(LEVI_PACKAGE_ROOT "${CMAKE_CURRENT_BINARY_DIR}/package")
@@ -111,6 +122,7 @@ add_custom_target(levi_package
   COMMAND "${CMAKE_COMMAND}" -E make_directory "${LEVI_PACKAGE_MOD_DIR}"
   COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:${MOD_LIBRARY_NAME}>" "${LEVI_PACKAGE_MOD_DIR}/lib${MOD_LIBRARY_NAME}.so"
   COMMAND "${CMAKE_COMMAND}" -E copy "${CMAKE_CURRENT_BINARY_DIR}/manifest.json" "${LEVI_PACKAGE_MOD_DIR}/manifest.json"
+  ${LEVI_PACKAGE_ICON_COMMAND}
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${LEVI_PACKAGE_CONFIG_DIR}" "${LEVI_PACKAGE_MOD_DIR}/config"
   COMMAND "${CMAKE_COMMAND}" -E chdir "${LEVI_PACKAGE_ROOT}" "${CMAKE_COMMAND}" -E tar "cf" "${LEVI_PACKAGE_FILE}" --format=zip "${MOD_ID}"
   WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"

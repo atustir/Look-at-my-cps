@@ -11,14 +11,17 @@ namespace autoclick {
 
 struct Settings {
   std::atomic<bool> enabled{true};
-  std::atomic<int> cps{10};          // 1..100
-  std::atomic<bool> hold{false};     // false = click mode, true = hold mode
+  std::atomic<int> cps{10};  // 1..100
+  std::atomic<bool> hold{false};  // false = click mode, true = hold mode
   std::atomic<int> holdPercent{80};  // hold mode: % of the click period the button stays down
   std::atomic<bool> left{false};
   std::atomic<bool> right{true};
   std::atomic<bool> middle{false};
-  std::atomic<int> keyCode{0};       // Android AKEYCODE to spam, 0 = none
-  std::atomic<bool> active{false};   // computed by the mod: trigger key state (+toggle)
+  std::atomic<int> keyCode{0};  // Android AKEYCODE to spam, 0 = none
+  std::atomic<bool> fastMine{false};  // fast mine mode: left button pulses, all auto-click slots off
+  std::atomic<int> fmHoldMs{200};  // fast mine: ms the left button stays down per pulse
+  std::atomic<int> fmGapMs{30};  // fast mine: ms released between pulses
+  std::atomic<bool> active{false};  // computed by the mod: trigger key state (+toggle)
 };
 
 class Injector {
@@ -38,7 +41,7 @@ public:
 private:
   struct Slot {
     bool isKey = false;
-    int bit = 0;       // mouse: AMOTION_EVENT_BUTTON_* bit
+    int bit = 0;  // mouse: AMOTION_EVENT_BUTTON_* bit
     bool started = false, down = false;
     double nextMs = 0, releaseMs = 0;
   };
